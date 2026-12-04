@@ -62,7 +62,7 @@ export default function Settings() {
 
   const addSample = async () => {
     setSampleBusy(true);
-    try { await loadSampleData(todayStr()); toast.success('Sample cows and 45 days of milk records were added.'); notifyChange(); }
+    try { await loadSampleData(todayStr()); toast.success('Sample animals and 45 days of milk records were added.'); notifyChange(); }
     catch (err) { toast.error(err.message); }
     setSampleBusy(false);
   };
@@ -107,7 +107,7 @@ export default function Settings() {
         <section className="card">
           <div className="card-head"><h2>Sample data</h2></div>
           <p className="muted" style={{ marginBottom: 14 }}>
-            Want to look around first? Add five test cows (Daisy, Bella, Misty, Rose and Lucy) with 45 days of milk records.
+            Want to look around first? Add 12 sample animals, including calves and a bull, with 45 days of milk records for the dairy cows.
             Sample items are marked “Sample” and can be removed at any time without touching your real records.
           </p>
           <div className="header-actions">

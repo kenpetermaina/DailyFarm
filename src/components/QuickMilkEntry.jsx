@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Save } from 'lucide-react';
-import { createRecord, updateRecord } from '../services/milkService';
+import { createRecord, updatePendingMilkRecord, updateRecord } from '../services/milkService';
 import { parseQuantity, validateMilk } from '../utils/validation';
 import { litres } from '../utils/format';
 import { sum } from '../utils/aggregate';
 
-export default function QuickMilkEntry({ farmId, cows, records, date, session, loading, onSaved, onBatchSaved }) {
+export default function QuickMilkEntry({ farmId, userId, cows, records, date, session, loading, onSaved, onBatchSaved }) {
   const [drafts, setDrafts] = useState({});
   const [rowErrors, setRowErrors] = useState({});
   const [rowStates, setRowStates] = useState({});
@@ -86,16 +86,20 @@ export default function QuickMilkEntry({ farmId, cows, records, date, session, l
 
     const results = await Promise.all(readyRows.map(async ({ cow, record, quantity }) => {
       try {
-        const saved = record
-          ? await updateRecord(record.id, { quantity })
+        const saved = record?.pendingSync
+          ? await updatePendingMilkRecord(record.id, { quantity })
+          : record
+            ? await updateRecord(record.id, { quantity })
           : await createRecord({
             farm_id: farmId,
+            user_id: userId,
             cow_id: cow.id,
             session,
             quantity,
             record_date: date,
           });
-        onSaved(saved);
+        const displayed = { ...saved, cows: saved.cows || { name: cow.name, ear_tag: cow.ear_tag } };
+        onSaved(displayed);
         setDrafts((current) => {
           const next = { ...current };
           delete next[cow.id];
@@ -103,7 +107,9 @@ export default function QuickMilkEntry({ farmId, cows, records, date, session, l
         });
         setRowStates((current) => ({
           ...current,
-          [cow.id]: { type: 'saved', message: 'Saved' },
+          [cow.id]: saved.pendingSync
+            ? { type: 'pending', message: 'Not synced' }
+            : { type: 'saved', message: 'Saved' },
         }));
         return { success: true };
       } catch (error) {
@@ -151,7 +157,9 @@ export default function QuickMilkEntry({ farmId, cows, records, date, session, l
         {cows.map((cow, index) => {
           const record = recordsByCow.get(cow.id);
           const value = drafts[cow.id] ?? (record ? String(record.quantity) : '');
-          const rowState = rowStates[cow.id] ?? (record ? { type: 'saved', message: 'Saved' } : null);
+          const rowState = rowStates[cow.id] ?? (record
+            ? record.pendingSync ? { type: 'pending', message: 'Not synced' } : { type: 'saved', message: 'Saved' }
+            : null);
           const error = rowErrors[cow.id];
           const inputId = `quick-milk-${cow.id}`;
           const statusId = `quick-status-${cow.id}`;

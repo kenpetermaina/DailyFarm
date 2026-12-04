@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { clearPwaStorage } from '../pwa/cleanup';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -8,13 +9,14 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [farm, setFarm] = useState(null);
+  const [role, setRole] = useState(null);
   const [booting, setBooting] = useState(true);
   const [accountLoading, setAccountLoading] = useState(false);
   const [accountError, setAccountError] = useState('');
 
   const loadAccount = useCallback(async (user) => {
     if (!user) {
-      setProfile(null); setFarm(null); setAccountError(''); setAccountLoading(false);
+      setProfile(null); setFarm(null); setRole(null); setAccountError(''); setAccountLoading(false);
       return;
     }
     setAccountLoading(true);
@@ -23,8 +25,29 @@ export function AuthProvider({ children }) {
       supabase.from('farms').select('*').eq('owner_id', user.id).maybeSingle(),
     ]);
     setProfile(p.data ?? null);
-    setFarm(f.data ?? null);
-    setAccountError(p.error?.message || f.error?.message || (!f.data ? 'We could not find a farm for this account.' : ''));
+    if (f.data) {
+      setFarm(f.data);
+      setRole('owner');
+      setAccountError(p.error?.message || '');
+    } else if (f.error) {
+      setFarm(null); setRole(null);
+      setAccountError(p.error?.message || f.error.message);
+    } else {
+      const membership = await supabase.from('farm_members')
+        .select('farm_id, role').eq('user_id', user.id).maybeSingle();
+      if (membership.error) {
+        setFarm(null); setRole(null);
+        setAccountError(membership.error.message);
+      } else if (!membership.data) {
+        setFarm(null); setRole(null);
+        setAccountError('We could not find a farm membership for this account.');
+      } else {
+        const memberFarm = await supabase.from('farms').select('*').eq('id', membership.data.farm_id).maybeSingle();
+        setFarm(memberFarm.data ?? null);
+        setRole(membership.data.role);
+        setAccountError(p.error?.message || memberFarm.error?.message || (!memberFarm.data ? 'The farm for this membership could not be loaded.' : ''));
+      }
+    }
     setAccountLoading(false);
   }, []);
 
@@ -52,6 +75,7 @@ export function AuthProvider({ children }) {
     user: session?.user ?? null,
     profile,
     farm,
+    role,
     loading: booting || accountLoading,
     accountError,
     refreshAccount: () => loadAccount(session?.user),
@@ -65,10 +89,14 @@ export function AuthProvider({ children }) {
           emailRedirectTo: window.location.origin,
         },
       }),
-    signOut: () => supabase.auth.signOut(),
+    signOut: async () => {
+      const result = await supabase.auth.signOut();
+      await clearPwaStorage();
+      return result;
+    },
     sendReset: (email) =>
       supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` }),
-  }), [session, profile, farm, booting, accountLoading, accountError, loadAccount]);
+  }), [session, profile, farm, role, booting, accountLoading, accountError, loadAccount]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

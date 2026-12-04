@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Milk, Sun, CloudSun, Moon, PawPrint, CalendarDays, Gauge, Plus, Droplets, BarChart3, ClipboardList } from 'lucide-react';
+import { Milk, Sun, CloudSun, Moon, PawPrint, CalendarDays, Gauge, Plus, Droplets, BarChart3, ClipboardList, Stethoscope } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { fetchAllRecords, listRecentRecords } from '../services/milkService';
@@ -43,7 +43,7 @@ export default function Dashboard() {
     const todays = records.filter((r) => r.record_date === today);
     const month = records.filter((r) => r.record_date >= startOfMonth(today));
     const sessions = sessionTotals(todays);
-    const activeCows = cows.filter((c) => c.status === 'ACTIVE').length;
+    const activeCows = cows.filter((c) => c.status === 'ACTIVE' && (!c.lifecycle_status || c.lifecycle_status === 'active')).length;
     const total = sum(todays);
     return {
       total, sessions, activeCows,
@@ -86,6 +86,7 @@ export default function Dashboard() {
       <div className="quick-actions">
         <button className="btn btn-outline" onClick={() => navigate('/cows?new=1')}><Plus size={16} /> Add Cow</button>
         <button className="btn" onClick={() => navigate('/record-milk')}><Droplets size={16} /> Record Milk</button>
+        <button className="btn btn-outline" onClick={() => navigate('/health?new=1')}><Stethoscope size={16} /> Log treatment</button>
         <button className="btn btn-outline" onClick={() => navigate('/reports')}><BarChart3 size={16} /> View Reports</button>
       </div>
 

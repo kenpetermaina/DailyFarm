@@ -28,8 +28,8 @@ export function ConfirmDialog({ title, message, confirmLabel = 'Confirm', danger
     <Modal title={title} onClose={onCancel} size="sm">
       <p style={{ marginBottom: 20 }}>{message}</p>
       <div className="form-actions">
-        <button className="btn btn-outline" onClick={onCancel} disabled={busy}>Cancel</button>
-        <button className={`btn ${danger ? 'btn-danger' : ''}`} onClick={onConfirm} disabled={busy}>
+        <button type="button" className="btn btn-outline" onClick={onCancel} disabled={busy}>Cancel</button>
+        <button type="button" className={`btn ${danger ? 'btn-danger' : ''}`} onClick={onConfirm} disabled={busy}>
           {busy ? 'Please wait…' : confirmLabel}
         </button>
       </div>

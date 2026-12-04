@@ -18,7 +18,7 @@ import QuickMilkEntry from '../components/QuickMilkEntry';
 import { Link } from 'react-router-dom';
 
 export default function RecordMilk() {
-  const { farm } = useAuth();
+  const { farm, user } = useAuth();
   const { version, notifyChange } = useData();
   const toast = useToast();
   const location = useLocation();
@@ -41,7 +41,9 @@ export default function RecordMilk() {
 
   useEffect(() => {
     let alive = true;
-    listCows(farm.id).then((all) => alive && setCows(all.filter((c) => c.status === 'ACTIVE')))
+    listCows(farm.id).then((all) => alive && setCows(all.filter((c) =>
+      c.status === 'ACTIVE' && (!c.lifecycle_status || c.lifecycle_status === 'active')
+    )))
       .catch((e) => alive && setFormError(e.message)).finally(() => alive && setLoading(false));
     return () => { alive = false; };
   }, [farm.id, version]);
@@ -56,11 +58,14 @@ export default function RecordMilk() {
     setRecordsLoading(true);
     setRecordsError('');
     fetchAllRecords(farm.id, { from: date, to: date })
-      .then((r) => alive && setDayRecords(r))
+      .then((r) => alive && setDayRecords(r.map((record) => {
+        const cow = cows.find((item) => item.id === record.cow_id);
+        return { ...record, cows: record.cows || (cow ? { name: cow.name, ear_tag: cow.ear_tag } : null) };
+      })))
       .catch((error) => alive && setRecordsError(error.message))
       .finally(() => alive && setRecordsLoading(false));
     return () => { alive = false; };
-  }, [farm.id, date, version]);
+  }, [farm.id, date, version, cows]);
 
   const recordedIds = useMemo(
     () => new Set(dayRecords.filter((r) => r.session === session).map((r) => r.cow_id)),
@@ -81,9 +86,14 @@ export default function RecordMilk() {
     setBusy(true);
     try {
       const saved = await createRecord({
-        farm_id: farm.id, cow_id: cowId, session, quantity: v.quantity, record_date: date, notes: notes.trim() || null,
+        farm_id: farm.id, user_id: user.id, cow_id: cowId, session, quantity: v.quantity, record_date: date, notes: notes.trim() || null,
       });
-      toast.success(`Saved ${litres(saved.quantity)} for ${saved.cows?.name} (${sessionLabel(saved.session)}).`);
+      const cow = cows.find((item) => item.id === saved.cow_id);
+      const record = { ...saved, cows: saved.cows || (cow ? { name: cow.name, ear_tag: cow.ear_tag } : null) };
+      if (record.pendingSync) setDayRecords((records) => [record, ...records.filter((item) => item.id !== record.id)]);
+      toast.success(record.pendingSync
+        ? `Saved on this phone. ${litres(record.quantity)} for ${record.cows?.name} will sync when online.`
+        : `Saved ${litres(record.quantity)} for ${record.cows?.name} (${sessionLabel(record.session)}).`);
       // Keep date and session so the next cow can be entered straight away
       setCowId(''); setQuantity(''); setNotes(''); setErrors({});
       notifyChange();
@@ -144,6 +154,7 @@ export default function RecordMilk() {
           </div>
           <QuickMilkEntry
             farmId={farm.id}
+            userId={user.id}
             cows={cows}
             records={sessionRecords.filter((record) => cows.some((cow) => cow.id === record.cow_id))}
             date={date}
@@ -210,7 +221,7 @@ export default function RecordMilk() {
               <ul className="rank-list">
                 {sessionRecords.map((r) => (
                   <li key={r.id} className="rank-row">
-                    <span>{r.cows?.name} <span className="muted">({r.cows?.ear_tag})</span></span>
+                    <span>{r.cows?.name} <span className="muted">({r.cows?.ear_tag})</span>{r.pendingSync && <span className="offline-tag">Not synced</span>}</span>
                     <b>{num(r.quantity)} L</b>
                   </li>
                 ))}

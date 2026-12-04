@@ -102,7 +102,7 @@ export default function Reports() {
       const cow = cows.find((c) => c.id === rCow);
       setReport(buildReport({
         type: rType, title, from: f, to: t, farmName: farm.farm_name, records,
-        activeCows: cows.filter((c) => c.status === 'ACTIVE').length,
+        activeCows: cows.filter((c) => c.status === 'ACTIVE' && (!c.lifecycle_status || c.lifecycle_status === 'active')).length,
         cowName: rType === 'cow' && cow ? `${cow.name} (${cow.ear_tag})` : undefined,
         session: rType === 'session' ? rSession : undefined,
       }));

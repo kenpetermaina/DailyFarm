@@ -12,11 +12,22 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import Cows from './pages/Cows';
+import Movements from './pages/Movements';
+import Calves from './pages/Calves';
 import CowDetail from './pages/CowDetail';
 import RecordMilk from './pages/RecordMilk';
 import MilkRecords from './pages/MilkRecords';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
+import Health from './pages/Health';
+import Workers from './pages/Workers';
+import WorkerProfile from './pages/WorkerProfile';
+import PwaExperience from './components/PwaExperience';
+
+function RoleRoute({ roles, children }) {
+  const { role } = useAuth();
+  return roles.includes(role) ? children : <Navigate to={role === 'vet' ? '/health' : '/'} replace />;
+}
 
 function SetupNotice() {
   return (
@@ -44,6 +55,7 @@ export default function App() {
   if (!isConfigured) return <SetupNotice />;
   return (
     <BrowserRouter>
+      <PwaExperience />
       <ToastProvider>
         <AuthProvider>
           <DataProvider>
@@ -53,13 +65,18 @@ export default function App() {
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
-                <Route index element={<Dashboard />} />
+                <Route index element={<RoleRoute roles={['owner', 'manager', 'worker']}><Dashboard /></RoleRoute>} />
                 <Route path="cows" element={<Cows />} />
                 <Route path="cows/:id" element={<CowDetail />} />
-                <Route path="record-milk" element={<RecordMilk />} />
-                <Route path="milk-records" element={<MilkRecords />} />
-                <Route path="reports" element={<Reports />} />
-                <Route path="settings" element={<Settings />} />
+                <Route path="movements" element={<RoleRoute roles={['owner', 'manager', 'worker']}><Movements /></RoleRoute>} />
+                <Route path="calves" element={<Calves />} />
+                <Route path="health" element={<Health />} />
+                <Route path="record-milk" element={<RoleRoute roles={['owner', 'manager', 'worker']}><RecordMilk /></RoleRoute>} />
+                <Route path="milk-records" element={<RoleRoute roles={['owner', 'manager', 'worker']}><MilkRecords /></RoleRoute>} />
+                <Route path="reports" element={<RoleRoute roles={['owner', 'manager', 'worker']}><Reports /></RoleRoute>} />
+                <Route path="settings" element={<RoleRoute roles={['owner', 'manager', 'worker']}><Settings /></RoleRoute>} />
+                <Route path="workers" element={<RoleRoute roles={['owner', 'manager']}><Workers /></RoleRoute>} />
+                <Route path="workers/:id" element={<RoleRoute roles={['owner', 'manager']}><WorkerProfile /></RoleRoute>} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
